@@ -361,6 +361,35 @@ TODO(Ben): why a queue and not a list? does paper answer this?
     * Our queue head `pq->first` is Null so we move on to
         `mi_page_fresh(heap, pq);` which is called to 
         get a new page for this size class
+    ```
+    mi_page_t* page = pq->first;
+    while (page != NULL)
+    {
+      mi_page_t* next = page->next; // remember next
+
+      // 0. collect freed blocks by us and other threads
+      _mi_page_free_collect(page);
+
+      // 1. if the page contains free blocks, we are done
+      if (mi_page_immediate_available(page)) {
+        break; //might choose to 'retire' page, left out
+      }
+
+      // 2. Try to extend
+      if (page->capacity < page->reserved) {
+        mi_page_extend_free(heap, page, &heap->tld->stats);
+        mi_assert_internal(mi_page_immediate_available(page));
+        break;
+      }
+
+      // 3. If the page is completely full, move it to the `mi_pages_full`
+      mi_page_to_full(page,pq);
+
+      page = next;
+    }
+
+    return page;
+    ```
         
 - Go to
 

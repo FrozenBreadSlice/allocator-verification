@@ -27,14 +27,14 @@ Section TSIList.
     spin_lock.release "lk" ;;
     "emp".
 
-  Definition push_front : val := λ: "tsq" "new", 
+  Definition enqueue : val := λ: "tsq" "new", 
     let: "lk" := !("tsq" + #f_lock) in 
     let: "q" := "tsq" + #f_queue in 
     spin_lock.acquire "lk" ;;
     IList.push_front "q" "new" ;;
     spin_lock.release "lk".
 
-  Definition pop_back : val := λ: "tsq", 
+  Definition dequeue : val := λ: "tsq", 
     let: "lk" := !("tsq" + #f_lock) in 
     let: "q" := "tsq" + #f_queue in 
     spin_lock.acquire "lk" ;;
@@ -45,15 +45,12 @@ Section TSIList.
       spin_lock.release "lk" ;; 
       "l".
 
-  (* works as intrusive lists only if next pointer is at the top 
-   other wise ϕ l for l ∈ L won't mean anything*)
-  (* TODO(Ben): maybe make tuple, now can't clean up the list *)
   Definition is_ts_ilist (tsq : loc) (ϕ : loc → iProp Σ) : iProp Σ := 
     ∃ γ lk, (tsq + f_lock) ↦□ lk ∗ 
       spin_lock.is_lock γ lk 
         (∃ L, ([∗ list] l ∈ L, ϕ l) ∗ IList.is_ilist (tsq + f_queue)%Z L).
 
-  Global Instance test tsq ϕ : Persistent (is_ts_ilist tsq ϕ).
+  Global Instance is_ts_ilist_persistnet tsq ϕ : Persistent (is_ts_ilist tsq ϕ).
   Proof. apply _. Qed.
 
   Lemma new_hoare ϕ : 
@@ -95,13 +92,13 @@ Section TSIList.
     iIntros "_". wp_pures. iApply "Hphi". by iFrame "Hlock Hflock".
   Qed.
 
-  Lemma push_front_hoare tsq l v0 v1 ϕ : 
+  Lemma enqueue_hoare tsq l v0 v1 ϕ : 
     {{{ l ↦∗ [v0; v1] ∗ ϕ l ∗ is_ts_ilist tsq ϕ }}} 
-      push_front #tsq #l
+      enqueue #tsq #l
     {{{ RET #(); is_ts_ilist tsq ϕ }}}.
   Proof. 
     iIntros (φ) "(Hl & Hphil & (%γ & %lk & Hflock & #Hlock)) Hphi".
-    iUnfold push_front. wp_pures. wp_load. wp_pures.
+    iUnfold enqueue. wp_pures. wp_load. wp_pures.
     wp_apply (spin_lock.acquire_spec with "Hlock").
     iIntros "(HLock & %L & Hp & Hq)". wp_pures.
     wp_bind (IList.push_front _ _). wp_apply twp_wp.
@@ -112,9 +109,9 @@ Section TSIList.
     iIntros "_". iApply "Hphi". by iFrame "Hlock Hflock".
   Qed.
 
-  Lemma pop_back_hoare tsq ϕ :
+  Lemma dequeue_hoare tsq ϕ :
     {{{ is_ts_ilist tsq ϕ }}}
-      pop_back #tsq 
+      dequeue #tsq 
     {{{ l, RET #l;
       (∃ v0 v1, ⌜l ≠ NULL⌝ ∗ is_ts_ilist tsq ϕ ∗ l ↦∗ [v0; v1] ∗ ϕ l)
         ∨
@@ -122,7 +119,7 @@ Section TSIList.
     }}}.
   Proof.
     iIntros (φ) "(%γ & %lk & Hflock & #Hlock) Hphi".
-    iUnfold pop_back. wp_pures. wp_load. wp_pures.
+    iUnfold dequeue. wp_pures. wp_load. wp_pures.
     wp_apply (spin_lock.acquire_spec with "Hlock").
     iIntros "(HLock & %L & Hp & Hq)". wp_pures.
     wp_bind (IList.is_empty _). wp_apply twp_wp.

@@ -1,13 +1,13 @@
 #include "simplemimalloc.c"
 
-void sm_reset () {
-    sm_segment_t *segment = global_heap.first;
+void mm_reset () {
+    mm_segment_t *segment = global_heap.first;
     while (segment) {
-        sm_segment_t *temp = segment->next;
-        sm_munmap(segment, SM_PAGE_SIZE * SM_N_PAGES_PER_SEGMENT);
+        mm_segment_t *temp = segment->next;
+        mm_munmap(segment, SM_PAGE_SIZE * SM_N_PAGES_PER_SEGMENT);
         segment = temp;
     }
-    memset(&global_heap, 0, sizeof(sm_heap_t));
+    memset(&global_heap, 0, sizeof(mm_heap_t));
 }
 
 /* Test 1: allocate and free 
@@ -15,8 +15,8 @@ void sm_reset () {
 */
 void test1 () {
     SMDEBUG("----------TEST 1-----------\n")
-    void *data = sm_malloc(500);  
-    sm_free(data);
+    void *data = mm_malloc(500);  
+    mm_free(data);
     SMDEBUG("--------------------------\n")
 }
 
@@ -28,17 +28,18 @@ void test1 () {
 void test2 () {
     SMDEBUG("----------TEST 2-----------\n")
     int enough = SM_SEGMENT_SIZE / SM_PAGE_SIZE;
-    void *data = sm_malloc(500);
-    sm_free(data);
+    void *data = mm_malloc(500);
+    mm_free(data);
     void *prev = data; 
     for (int i = 0; i < enough; i++) {
-        data = sm_malloc(500);
+        data = mm_malloc(500);
         SMASSERT(prev == data)
         prev = data;
-        sm_free(data);
+        mm_free(data);
     }
     SMDEBUG("--------------------------\n")
 }
+
 /* Test 3: allocate enough to page extend multiple times  
     it should extend 4 times: 1 -> 2, 2 -> 4, 4 -> 8, 8 -> 16 
 */ 
@@ -46,10 +47,10 @@ void test3 () {
     SMDEBUG("----------TEST 3-----------\n")
     void *datas[10];
     for (int i = 0; i < 10; i++) {
-        datas[i] = sm_malloc(500);
+        datas[i] = mm_malloc(500);
     }
     for (int i = 0; i < 10; i++) {
-        sm_free(datas[i]);
+        mm_free(datas[i]);
     }
     SMASSERT(global_heap.first->pages[0].capacity == 16)
     SMDEBUG("--------------------------\n")
@@ -69,13 +70,13 @@ void test3 () {
 */
 void test4 () {
     SMDEBUG("----------TEST 4-----------\n")
-    SMASSERT(BLOCK_SIZES[sm_bin(700)] = 1024) //test assumption
+    SMASSERT(BLOCK_SIZES[mm_bin(700)] = 1024) //test assumption
     void *datas[64];
     for (int i = 0; i < 64; i++) {
-        datas[i] = sm_malloc(700);
+        datas[i] = mm_malloc(700);
     }
     for (int i = 0; i < 64; i++) {
-        sm_free(datas[i]);
+        mm_free(datas[i]);
     }
     //if there is one page per segment, a new segment was allocated and put as global-heap.first
     //if there are more pages per segment, than the first page capacity should be equal to reserved
@@ -93,23 +94,23 @@ void test4 () {
 */
 void test5 () {
     SMDEBUG("----------TEST 5-----------\n")
-    void *data = sm_malloc(500); 
-    void *data2 = sm_malloc(1000);
-    sm_free(data);
-    sm_free(data2);
-    SMASSERT(global_heap.page_qs[sm_bin(500)].first && global_heap.page_qs[sm_bin(1000)].first)
+    void *data = mm_malloc(500); 
+    void *data2 = mm_malloc(1000);
+    mm_free(data);
+    mm_free(data2);
+    SMASSERT(global_heap.page_qs[mm_bin(500)].first && global_heap.page_qs[mm_bin(1000)].first)
     SMDEBUG("--------------------------\n")
 }
 
 i32 main () {
     test1();
-    sm_reset();
+    mm_reset();
     test2();
-    sm_reset();
+    mm_reset();
     test3();
-    sm_reset();
+    mm_reset();
     test4(); 
-    sm_reset();
+    mm_reset();
     test5();
     return 0;
 }

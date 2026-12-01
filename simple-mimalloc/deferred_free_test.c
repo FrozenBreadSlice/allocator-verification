@@ -52,7 +52,7 @@ bool fq_empty (FreeQueue *queue) {
 //runtime functions
 bool make_pointer_tree_rec (Object *now, i32 depth) {
     if (depth == 0) return true;
-    now = sm_malloc(sizeof(Object));
+    now = mm_malloc(sizeof(Object));
     memset(now, 0, sizeof(Object));
     if (!now) return false;
     make_pointer_tree_rec(now->child1, depth - 1);
@@ -75,14 +75,14 @@ void deferred_callback (bool force, unsigned long long heartbeat, void *arg);
 
 void runtime () {
     FreeQueue free_queue = {0};
-    sm_register_deferred_free(deferred_callback, &free_queue); 
+    mm_register_deferred_free(deferred_callback, &free_queue); 
 
     Object *obj = make_pointer_tree(18);
     if (!obj) return;
     
     while (!done_freeing) {
         //(simple-)mimalloc should guarentee that this is sufficient for calling deferred_callback regularly
-        Object *obj = sm_malloc(sizeof(Object));
+        Object *obj = mm_malloc(sizeof(Object));
         runtime_free(&free_queue, obj);
     }
 }
@@ -100,7 +100,7 @@ void deferred_callback (bool force, unsigned long long heartbeat, void *arg) {
         Object *now = container_of(fq_pop_front(free_queue), node, Object);
         if (now->child1) fq_push_back(free_queue, &now->child1->node); 
         if (now->child2) fq_push_back(free_queue, &now->child2->node);
-        sm_free(now);
+        mm_free(now);
         i++;
     }
 

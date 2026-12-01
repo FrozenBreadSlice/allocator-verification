@@ -50,7 +50,7 @@ Section DefEx.
   (* tree definitions *)
   Fixpoint is_tree (γ : gname) (lt : loc) (d : nat) 
     (owns_next : bool) : iProp Σ :=
-    match d with 
+    tc_opaque match d with 
     | 0   => ⌜lt = NULL⌝
     | S d => ∃ lt1 lt2, 
       HAlloc.is_valid_loc γ lt ∗
@@ -64,7 +64,7 @@ Section DefEx.
       (* TODO(Ben): make arbitrary values.. *)
       if owns_next then (lt + f_next)%Z ↦∗ [LitV NULL; LitV NULL] 
       else True
-    end.
+    end%I.
 
   Definition tsq_inv γ : loc → iProp Σ := 
     λ l, (∃ d, is_tree γ l d false ∗ ⌜0 < d⌝)%I.
@@ -125,7 +125,7 @@ Section DefEx.
     iIntros (l) "[(%Hlnp & %Hbs & Hun & Hvl & Hal)|(_ & %H & _)]"; [|lia].
     iDestruct "Hun" as "([%v1 H1] & [%v2 H2] & [%v3 H3] & [%v4 H4] & H5)".
     wp_store. wp_store. wp_store. wp_store. 
-    iApply "Hphi". iFrame. rewrite -Z.add_assoc array_singleton. auto.
+    iApply "Hphi". simpl. iFrame. rewrite -Z.add_assoc array_singleton. auto.
   Qed.
   
   (* TODO: what to do with all the next pointers 
@@ -295,7 +295,7 @@ Section DefEx.
     iSplit; iIntros "H".
     - iDestruct "H" as (lt1 lt2) "(H1 & H2 & H3 & H4 & H5 & H6 & H7)". 
       fold is_tree. iFrame "H7". iExists lt1, lt2. iFrame. 
-    - iDestruct "H" as "[H H']". 
+    - iDestruct "H" as "[H H'] /=". 
       iDestruct "H" as (lt1 lt2) "(H1 & H2 & H3 & H4 & H5 & H6 & _)".
       fold is_tree. iFrame "H'". iExists lt1, lt2. iFrame. 
   Qed.
@@ -319,13 +319,7 @@ Section DefEx.
       iIntros "[[Hh _] _]". by iApply "Hphi". 
     - iIntros "Hal". wp_pures.
       wp_apply (make_pointer_tree_hoare al γ 10 with "Hal").
-      iIntros (l) "[Hal Ht]". 
-      (*Set Typeclasses Debug. iClear "Ht".
-      iAssert (is_tree γ l 4 true) as "Ht".
-      + admit.
-      + wp_let.
-      *)
-      Local Opaque is_tree. wp_pures.
+      iIntros (l) "[Hal Ht]". wp_pures. 
       iDestruct (tree_helper with "Ht") as "[Ht Hn]".
       wp_apply (TSIList.push_front_hoare 
       _ _ _ _ (tsq_inv γ) with "[$Hn $Htsq Ht]"). 

@@ -1,0 +1,120 @@
+From AllSrc.iris_heap_lang_asm Require Import lang proofmode notation.
+
+Definition alloc_aligned : val := λ: "size" "align", 
+  let: "l" := AllocN ("size" + "align") NONE in 
+  (* al + (align - 1) & ~(aling - 1) *)
+  let: "al" := (("l" + "align" - #1) `quot` "align") * "align" in "al".
+
+Section Hoare.
+  Context `{!heapGS_gen hlc Σ}.
+
+  Implicit Types l  : loc.
+  Implicit Types n size align : nat.
+  
+  Local Lemma quot_0 a b : 
+    (a >= 0)%Z -> (b > 0) -> (a < b)%Z -> (a `quot` b = 0)%Z.
+  Proof.
+    intros Ha Hb Hab. Search "quot". 
+    rewrite -(Z.rem_quot a b); [|lia].
+    rewrite Z.rem_small; lia.
+  Qed.
+
+  Local Lemma quot_helper a b c : 
+    (a >= 0)%Z -> (b > 0)%Z -> (c >= 0)%Z -> (c < b)%Z -> 
+    ((a + c) `quot` b = a `quot` b)%Z.
+  Proof.
+    intros Ha Hb Hc Hcb. 
+    (*no lemma is really usfull ..*)
+    admit.
+    (*not usefull: Z.quot_add etc all have to be multiple of 
+     b but the point is exactly that c < b..*)
+  Admitted.
+
+  Local Lemma alloc_aligned_hoare (size align : nat) : 
+    {{{ ⌜size > 0⌝ ∗ ⌜align > 0⌝ }}} 
+      alloc_aligned #size #align
+    {{{ l, RET #l; l ↦∗ replicate size NONEV ∗ ⌜Z.divide align l⌝ }}}.
+  Proof. 
+    iIntros (φ) "(%Hs & %Ha) Hphi". iUnfold alloc_aligned. 
+    wp_pures.  wp_apply wp_allocN; [lia|done|]. 
+    iIntros (l') "(Hl' & _)". wp_pures. iApply "Hphi".
+    assert (Z.to_nat (size + align) = size + align) by lia.
+    rewrite H. 
+    iSplitL.
+    {
+      remember ((l' + align - 1) `quot` align * align)%Z 
+      as l''.
+      remember (l'' - l')%Z as offset.
+      assert (0 ≤ offset < align)%Z.
+      { Search "quot" "rem". 
+        Search "quot". 
+        assert (l' = align * l' `quot` align + l' `rem` align)%Z 
+        as Heql'; [apply Z.quot_rem'|].
+        Search (_ `rem` _ < _)%Z. 
+        remember (l' `rem` align)%Z as r.
+        assert (0 ≤ r < align)%Z as Hr.
+        { rewrite Heqr. apply Z.rem_bound_pos.
+          - admit.
+          - lia. }
+        rewrite Heqoffset. destruct r; [| |lia].
+        - split. 
+          + apply Zle_minus_le_0. rewrite Heql' Heql''.
+            rewrite Z.mul_comm. rewrite Z.add_0_r.
+            Search "quot". Search Z.mul "mono".
+            apply Z.mul_le_mono_nonneg_r; [lia|].
+            Search (_ `quot` _ ≤ _ `quot` _)%Z. 
+            apply Z.quot_le_mono; lia.
+          + rewrite Z.lt_sub_lt_add_r Heql' Heql'' Z.add_0_r. 
+            rewrite Z.mul_comm. Search (_ `quot` _)%Z.
+            rewrite Z.add_0_r in Heql'. rewrite <- Heql'.
+            rewrite -Z.add_sub_assoc.
+            rewrite quot_helper; try lia.
+            (*maybe condition can be removed?*)
+            admit.
+        - split.
+          + apply Zle_minus_le_0. rewrite Heql' Heql''.
+            remember (l' `quot` align)%Z as x.
+            rewrite Heql'. 
+            replace (align * x + Z.pos p + align - 1)%Z 
+            with ((x + 1) * align + (Z.pos p - 1))%Z by lia.
+            Check Z.quot_add_l. rewrite Z.quot_add_l.
+            Check Z.quot_lt_upper_bound.
+            * (*main thing*) 
+              Search "quot".
+              (*intermediate becomes 
+                 aling * x + Zpos p <= 
+                 align * (x + 1) <= 
+                 (x + 1) * align <= *)
+              Check Z.le_trans.
+              Search "≤" "trans".
+              replace ((Z.pos p - 1) `quot` align)%Z 
+              with 0%Z by (rewrite quot_0; lia).
+              rewrite Z.add_0_r.
+              apply Z.le_trans with (m:= ((x + 1) * align)%Z); 
+              [|done].
+              Search ((_ + _) * _)%Z. 
+              rewrite Z.mul_add_distr_r Z.mul_1_l.
+              Search Z.add "mono". rewrite Z.mul_comm.
+              rewrite -Z.add_le_mono_l. lia.
+            * lia.
+            * assert (Z.pos p - 1 >= 0)%Z by lia.
+              assert (x >= 0)%Z by admit. admit.
+               (*is true but annoying*)
+              (*rewrite (Z.quot_add_l (x + 1) align .*)
+          + admit. 
+            (*probably hardest case..*)
+        }
+
+      assert (l'' = l' + offset)%Z; [lia|].
+      destruct H0.
+      assert (size + align 
+      = Z.to_nat offset + (size + (align - Z.to_nat offset))); 
+      [lia|]. rewrite H1 H3. 
+      rewrite replicate_add array_app length_replicate.
+      iDestruct "Hl'" as "(H1 & H2)". Set Printing Coercions.
+      Search Z.of_nat Z.to_nat. rewrite Z2Nat.id; [|lia]. 
+      rewrite replicate_add array_app length_replicate.
+      iDestruct "H2" as "(H2 & H3)". by iFrame. }
+    iPureIntro. by exists ((l' + align - 1) `quot` align)%Z.
+  Qed.
+End Hoare.

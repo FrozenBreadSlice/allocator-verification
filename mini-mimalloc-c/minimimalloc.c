@@ -1,4 +1,4 @@
-#include "simplemimalloc.h"
+#include "minimimalloc.h"
 
 /* Utilities: 
     alignment calculations, etc

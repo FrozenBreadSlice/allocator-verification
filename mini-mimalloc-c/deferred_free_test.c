@@ -1,4 +1,4 @@
-#include "simplemimalloc.c"
+#include "minimimalloc.c"
 
 #define container_of(ptr, member, type) \
    (type *)((u8*)ptr - offsetof(type, member))

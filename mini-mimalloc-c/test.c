@@ -1,4 +1,4 @@
-#include "simplemimalloc.c"
+#include "minimimalloc.c"
 
 void mm_reset () {
     mm_segment_t *segment = global_heap.first;

@@ -17,3 +17,6 @@ deferred:
 	$(CC) -o logger.o $(C_FLAGS) $(DEBUG_FLAGS) -c logger.c
 	$(CC) -o def_free_test.out $(C_FLAGS) $(DEBUG_FLAGS) deferred_free_test.c logger.o
 	rm -f logger.o
+
+clean:
+	rm -f def_free_test.out mm_debug.out mm.out
